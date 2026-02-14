@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Party Vote 2026</title>
+    <style>
+        :root {
+            /* Light Mode */
+            --primary: #d32f2f; /* RED */
+            --primary-hover: #b71c1c;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-sub: #666666;
+            --border: #dddddd;
+            --input-bg: #ffffff;
+            --msg-bg: #ffebee;
+            --msg-text: #c62828;
+            --warn-bg: #fff3e0;
+            --warn-text: #e65100;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                /* Dark Mode */
+                --bg: #121212;
+                --card-bg: #1e1e1e;
+                --text-main: #e0e0e0;
+                --text-sub: #a0a0a0;
+                --border: #333333;
+                --input-bg: #2d2d2d;
+                --msg-bg: #3c1515;
+                --msg-text: #ff8a80;
+                --warn-bg: #2e1c08;
+                --warn-text: #ffb74d;
+            }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        .container {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        h1 { color: var(--text-main); margin-bottom: 0.5rem; }
+        p { color: var(--text-sub); margin-bottom: 1.5rem; }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            border-radius: 8px;
+            box-sizing: border-box; 
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 1rem;
+        }
+        button:hover { background-color: var(--primary-hover); }
+        button:disabled { background-color: var(--text-sub); opacity: 0.5; cursor: not-allowed; }
+
+        /* Message Box */
+        #msg-box {
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            display: none; 
+        }
+        .msg-error { background-color: var(--msg-bg); color: var(--msg-text); border: 1px solid var(--primary); }
+        .msg-success { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #2e7d32; }
+
+        /* Candidates List */
+        .candidate-card {
+            border: 1px solid var(--border);
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            text-align: left;
+            cursor: pointer;
+            background: var(--input-bg);
+            transition: all 0.2s;
+        }
+        .candidate-card:hover { transform: translateY(-2px); }
+        .candidate-card.selected {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary);
+        }
+
+        /* Utils */
+        .hidden { display: none; }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            background: var(--border);
+            color: var(--text-sub);
+            border-radius: 12px;
+            font-size: 0.75rem;
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        /* Closed State Icon */
+        .lock-icon { font-size: 3rem; margin-bottom: 1rem; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="statusBadge" class="status-badge">Connecting...</div>
+
+    <div id="msg-box"></div>
+
+    <div id="view-loading">
+        <h2>Loading...</h2>
+    </div>
+
+    <div id="view-register" class="hidden">
+        <h1>👋 Welcome!</h1>
+        <p>Register to join the contest.</p>
+        <input type="text" id="regName" placeholder="Your Name">
+        <input type="text" id="regCostume" placeholder="Costume Description">
+        <button onclick="doRegister()" id="btnReg">Get Ticket</button>
+    </div>
+
+    <div id="view-wait" class="hidden">
+        <h1>🎫 Ticket #<span id="ticketDisplay"></span></h1>
+        <p>You are registered! Voting will open soon.</p>
+        <button onclick="checkState()">Refresh Status</button>
+    </div>
+
+    <div id="view-vote" class="hidden">
+        <h1>🏆 Vote for Best Costume</h1>
+        <p>Select one winner below:</p>
+        <div id="candidateList"></div>
+        <button onclick="submitVote()" id="btnVote" disabled style="margin-top:15px;">Submit Vote</button>
+    </div>
+
+    <div id="view-voted" class="hidden">
+        <h1>✅ Vote Recorded</h1>
+        <p>Sit back and enjoy the party!</p>
+        <button onclick="checkState()">Check for Results</button>
+    </div>
+
+    <div id="view-closed" class="hidden">
+        <span class="lock-icon">🚫</span>
+        <h1>Registration Closed</h1>
+        <p>The voting phase has already started. New registrations are no longer accepted.</p>
+        <button onclick="checkState()">Check Status</button>
+    </div>
+
+    <div id="view-results" class="hidden">
+        <h1>🎉 The Winners</h1>
+        <ul id="resultsList" style="text-align: left; list-style: none; padding: 0;"></ul>
+        <button onclick="checkState()">Refresh</button>
+    </div>
+</div>
+
+<script>
+    // ********************************************
+    // 🔴 PASTE YOUR WEB APP URL HERE
+    // ********************************************
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyOGSdvfmDH0QtX1cMrqrtMQad4YYV1auBiopqJhTWgAE5LjkHhN7qfimI5jPP2Rs2cUA/exec'; 
+
+    // State
+    let currentUserToken = localStorage.getItem('party_token');
+    let currentUserName = localStorage.getItem('party_name'); 
+    let hasVoted = localStorage.getItem('party_has_voted');
+    let selectedCandidate = null;
+
+    window.onload = () => {
+        if(currentUserToken && document.getElementById('ticketDisplay')) {
+             document.getElementById('ticketDisplay').innerText = currentUserToken.slice(-4);
+        }
+        checkState();
+    };
+
+    // --- LOGIC ---
+
+    async function checkState() {
+        showMsg(null); 
+        try {
+            const response = await fetch(API_URL);
+            const data = await response.json();
+            
+            const serverState = data.state; 
+            document.getElementById('statusBadge').innerText = serverState;
+
+            handleStateRouting(serverState, data);
+        } catch (error) {
+            showMsg("Error connecting to server.", "error");
+        }
+    }
+
+    function handleStateRouting(state, data) {
+        // HIDE ALL VIEWS FIRST
+        document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+
+        // --- PHASE 3: RESULTS ---
+        if (state === 'RESULTS') {
+            // Everyone can see results
+            renderResults(data.results);
+            document.getElementById('view-results').classList.remove('hidden');
+            return;
+        }
+
+        // --- PHASE 2: VOTING ---
+        if (state === 'VOTING') {
+            if (!currentUserToken) {
+                // LOCKOUT LOGIC: If you aren't registered by now, you are blocked.
+                document.getElementById('view-closed').classList.remove('hidden');
+            } else if (hasVoted) {
+                // If registered + voted
+                document.getElementById('view-voted').classList.remove('hidden');
+            } else {
+                // If registered + hasn't voted
+                renderCandidates(data.candidates);
+                document.getElementById('view-vote').classList.remove('hidden');
+            }
+            return;
+        }
+
+        // --- PHASE 1: REGISTRATION ---
+        if (state === 'REGISTRATION') {
+            if (currentUserToken) {
+                document.getElementById('view-wait').classList.remove('hidden');
+            } else {
+                document.getElementById('view-register').classList.remove('hidden');
+            }
+            return;
+        }
+    }
+
+    // --- ACTIONS (Unchanged) ---
+
+    async function doRegister() {
+        const nameInput = document.getElementById('regName');
+        const costumeInput = document.getElementById('regCostume');
+        const name = nameInput.value.trim();
+        const costume = costumeInput.value.trim();
+
+        if (!name || !costume) return showMsg("Please fill in all fields", "error");
+        setLoading(true, 'btnReg');
+
+        const formData = new URLSearchParams();
+        formData.append('action', 'register');
+        formData.append('name', name);
+        formData.append('costume', costume);
+
+        const res = await fetch(API_URL, { method: 'POST', body: formData });
+        const data = await res.json();
+        setLoading(false, 'btnReg');
+
+        if (data.result === 'success') {
+            localStorage.setItem('party_token', data.token);
+            localStorage.setItem('party_name', name); 
+            currentUserToken = data.token;
+            currentUserName = name;
+            checkState(); 
+        } else {
+            showMsg(data.message, "error");
+        }
+    }
+
+    async function submitVote() {
+        if (!selectedCandidate) return showMsg("Please select a candidate!", "error");
+        setLoading(true, 'btnVote');
+
+        const formData = new URLSearchParams();
+        formData.append('action', 'vote');
+        formData.append('token', currentUserToken);
+        formData.append('voteFor', selectedCandidate);
+
+        const res = await fetch(API_URL, { method: 'POST', body: formData });
+        const data = await res.json();
+        setLoading(false, 'btnVote');
+
+        if (data.result === 'success') {
+            localStorage.setItem('party_has_voted', 'true');
+            hasVoted = true;
+            checkState();
+        } else {
+            showMsg(data.message, "error");
+        }
+    }
+
+    // --- RENDERERS ---
+
+    function renderCandidates(list) {
+        const container = document.getElementById('candidateList');
+        container.innerHTML = '';
+        
+        // Anti-Self-Vote + Randomize
+        const filteredList = list.filter(c => c.name.trim().toLowerCase() !== (currentUserName || '').trim().toLowerCase());
+        shuffleArray(filteredList);
+
+        if (filteredList.length === 0) {
+            container.innerHTML = '<p>No other candidates found!</p>';
+            return;
+        }
+
+        filteredList.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'candidate-card';
+            div.innerHTML = `<strong>${c.name}</strong><br><small>${c.costume}</small>`;
+            div.onclick = () => {
+                document.querySelectorAll('.candidate-card').forEach(el => el.classList.remove('selected'));
+                div.classList.add('selected');
+                selectedCandidate = c.name;
+                document.getElementById('btnVote').disabled = false;
+            };
+            container.appendChild(div);
+        });
+    }
+
+    function renderResults(results) {
+        const list = document.getElementById('resultsList');
+        list.innerHTML = '';
+        if (!results || results.length === 0) {
+            list.innerHTML = '<li>No votes cast yet!</li>';
+            return;
+        }
+        results.forEach((r, index) => {
+            const name = r[0];
+            const count = r[1];
+            const icon = index === 0 ? '🥇 ' : (index === 1 ? '🥈 ' : (index === 2 ? '🥉 ' : '▪️ '));
+            const style = index === 0 ? 'font-weight:bold; color: var(--primary); font-size: 1.2em;' : '';
+            
+            list.innerHTML += `<li style="${style}; padding: 10px 0; border-bottom: 1px solid var(--border);">
+                ${icon} ${name}: <strong>${count}</strong>
+            </li>`;
+        });
+    }
+
+    // --- UTILS ---
+
+    function showMsg(text, type) {
+        const box = document.getElementById('msg-box');
+        if (!text) { box.style.display = 'none'; return; }
+        box.className = type === 'error' ? 'msg-error' : 'msg-success';
+        box.innerText = text;
+        box.style.display = 'block';
+    }
+
+    function setLoading(isLoading, btnId) {
+        const btn = document.getElementById(btnId);
+        if (isLoading) {
+            btn.disabled = true;
+            btn.dataset.originalText = btn.innerText;
+            btn.innerText = "Processing...";
+        } else {
+            btn.disabled = false;
+            btn.innerText = btn.dataset.originalText || "Submit";
+        }
+    }
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+</script>
+
+</body>
+</html>
